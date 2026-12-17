@@ -44,6 +44,8 @@ class Pipeline:
         for step in self.steps:
             try:
                 data = step.perform_step(data)
+            except typer.Exit:
+                raise
             except Exception as error:
                 self._handle_failure(step, error)
                 break
@@ -82,6 +84,17 @@ class PipelineStep:
                 )
 
             self.logger.debug(message)
+
+    @staticmethod
+    def is_structured(data: dict[str, Any]) -> bool:
+        formatter = data.get("formatter")
+        return formatter is not None and bool(formatter.structured)
+
+    def notice(self, data: dict[str, Any], text: str) -> None:
+        if self.is_structured(data):
+            typer.echo(text, err=True)
+        else:
+            typer.echo(text)
 
     def execute(self, data: dict[str, Any]) -> dict[str, Any]:
         _ = data

@@ -77,7 +77,7 @@ def start_local_dev_server(verbose: bool, formatter: OutputFormatter):
         pipelines.StoreHotReloadPortStep(),
         pipelines.PrintPageUrlStep(),
     ]
-    pipeline = Pipeline(steps, success_message="Page started successfully.", formatter=formatter)
+    pipeline = Pipeline(steps, success_message="Page started successfully.", formatter=formatter, result_keys=["url"])
     pipeline.run(
         {
             "project_path": Path.cwd(),
@@ -410,7 +410,12 @@ def restart_local_dev_server(verbose: bool, formatter: OutputFormatter):
         pipelines.StoreHotReloadPortStep(),
         pipelines.PrintPageUrlStep(),
     ]
-    pipeline = Pipeline(steps, success_message="Page restarted successfully.", formatter=formatter)
+    pipeline = Pipeline(
+        steps,
+        success_message="Page restarted successfully.",
+        formatter=formatter,
+        result_keys=["url"],
+    )
     pipeline.run(
         {
             "project_path": Path.cwd(),

@@ -1,6 +1,5 @@
 import json
 import shutil
-import sys
 import time
 import zipfile
 from dataclasses import dataclass
@@ -303,11 +302,13 @@ class CreateFunctionRemoteServerStep(PipelineStep):
         result = add_function(active_config=active_config, **create_function_payload)
 
         if not result["success"]:
-            error_msg = f"Failed to create function: {result['error']}"
-            raise RuntimeError(error_msg)
+            raise result["error"]
 
         id = result["function_id"]
         label = result["label"]
+        if self.is_structured(data):
+            data["formatter"].emit_results({"id": id, "label": label})
+            return data
         typer.echo(
             typer.style(
                 text=f"\n> [DONE]: Function with id {id} and label {label} created successfully.\n",
@@ -335,6 +336,10 @@ class ConfirmOverwritePullFunctionStep(PipelineStep):
 class PrintFunctionPath(PipelineStep):
     def execute(self, data):
         project_path = data["project_path"]
+
+        if self.is_structured(data):
+            data["formatter"].emit_results({"id": data.get("remote_id", ""), "path": str(project_path)})
+            return data
 
         # Check if this is a new function pull or an existing function update
         if data.get("is_new_function_pull", False):
@@ -384,7 +389,8 @@ class ShowStartupInfoStep(PipelineStep):
         runtime = project_metadata.function.serverless.runtime
         token = project_metadata.function.serverless.authToken
 
-        typer.echo(
+        self.notice(
+            data,
             f"""
 ------------------
 Starting Function:
@@ -399,7 +405,7 @@ INPUTS:
 Raw: {is_raw_function}
 Methods: {", ".join(methods)}
 Token: {token}
-    """
+    """,
         )
         return data
 
@@ -785,13 +791,15 @@ class PrintColoredTableStep(PipelineStep):
 @dataclass
 class PrintkeyStep(PipelineStep):
     key: str = ""
+    emits_result: bool = False
 
     def execute(self, data):
-        if self.key and self.key in data:
-            formatter = data.get("formatter")
-            if formatter is None:
-                text = data[self.key]
-                typer.echo(text)
+        if not self.key or self.key not in data:
+            return data
+        if not self.is_structured(data):
+            typer.echo(data[self.key])
+        elif self.emits_result:
+            data["formatter"].emit_results({self.key: data[self.key]})
         return data
 
 
@@ -1025,14 +1033,7 @@ class StopFunctionStep(PipelineStep):
             container_manager.stop(f"{engine_settings.CONTAINER.FRIE.LABEL_KEY}={container_key}")
             data["local_label"] = f"\n Local label: {container_key}"
         except ContainerNotFoundException:
-            typer.echo(
-                typer.style(
-                    text=f"\n> [ERROR]: Function with label '{container_key}' is not running.\n",
-                    fg=MessageColorEnum.ERROR,
-                    bold=True,
-                )
-            )
-            sys.exit(0)
+            data["formatter"].emit_success(f"Function with label '{container_key}' is not running.")
         return data
 
 
@@ -1157,12 +1158,13 @@ class CheckRemoteIdRequirementStep(PipelineStep):
                             f"\n> [WARNING]: Ignoring provided remote ID '{remote_id}'. "
                             f"Using function ID from local metadata '{function_id}' instead.\n"
                         )
-                        typer.echo(
+                        self.notice(
+                            data,
                             typer.style(
                                 text=warning_message,
                                 fg=MessageColorEnum.WARNING,
                                 bold=True,
-                            )
+                            ),
                         )
                 else:
                     # No ID in metadata and no remote_id provided
@@ -1207,6 +1209,11 @@ class PrintInvokeResponseStep(PipelineStep):
         logs = invoke_response.get("logs", [])
         start = invoke_response.get("start")
         end = invoke_response.get("end")
+
+        if self.is_structured(data):
+            duration_ms = end - start if start and end else None
+            data["formatter"].emit_results({"result": result, "logs": logs, "duration_ms": duration_ms})
+            return data
 
         if logs:
             typer.echo("\n--- Execution logs ---")
@@ -1271,7 +1278,7 @@ class WaitAndFetchLatestLogsStep(PipelineStep):
         activations = response.json().get("results", [])
 
         if not activations:
-            typer.echo("No activations found.")
+            self.notice(data, "No activations found.")
             data["activation_logs"] = []
             return data
 
@@ -1289,6 +1296,17 @@ class PrintActivationLogsStep(PipelineStep):
 
     def execute(self, data):
         activation_logs = data.get("activation_logs", [])
+        if self.is_structured(data):
+            data["formatter"].emit_results(
+                [
+                    {
+                        "activation_id": entry.get("_activation_id"),
+                        **{key: value for key, value in entry.items() if key != "_activation_id"},
+                    }
+                    for entry in activation_logs
+                ]
+            )
+            return data
         if not activation_logs:
             typer.echo("No logs found.")
             return data

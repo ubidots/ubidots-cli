@@ -5,6 +5,7 @@ from cli.auth.commands import login
 from cli.auth.commands import logout
 from cli.auth.commands import whoami
 from cli.commons.machine_help import install_machine_help_patch
+from cli.commons.root_group import RootGroup
 from cli.config.commands import config
 from cli.devices.commands import app as device_app
 from cli.functions.commands import app as function_app
@@ -14,7 +15,7 @@ from cli.variables.commands import app as variable_app
 
 install_machine_help_patch()
 
-app = typer.Typer()
+app = typer.Typer(cls=RootGroup)
 
 app.command(help="Configure general settings for the CLI.")(config)
 app.command(help="Authenticate with Ubidots via OAuth2 (Authorization Code + PKCE).")(login)

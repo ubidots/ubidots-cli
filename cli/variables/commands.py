@@ -4,6 +4,7 @@ from typing import no_type_check
 import typer
 
 from cli.commons.decorators import add_filter_option
+from cli.commons.decorators import add_json_option
 from cli.commons.decorators import add_pagination_options
 from cli.commons.decorators import add_sort_by_option
 from cli.commons.decorators import simple_lookup_key
@@ -29,6 +30,7 @@ app = typer.Typer(help="Variable management and operations.")
 
 
 @app.command(short_help="Deletes a specific variable using its id")
+@add_json_option()
 @simple_lookup_key(entity_name=EntityNameEnum.VARIABLE)
 def delete(
     id: str | None = None,
@@ -48,6 +50,7 @@ def delete(
 
 
 @app.command(short_help="Retrieves a specific variable using its id.")
+@add_json_option()
 @simple_lookup_key(entity_name=EntityNameEnum.VARIABLE)
 @no_type_check
 def get(
@@ -77,6 +80,7 @@ def get(
 
 
 @app.command(short_help="Lists all available variables.")
+@add_json_option()
 @add_pagination_options()
 @add_sort_by_option()
 @add_filter_option()
@@ -113,6 +117,7 @@ def list(
 
 
 @app.command(short_help="Adds a new variable.")
+@add_json_option()
 def add(
     device: Annotated[
         str,
@@ -197,6 +202,7 @@ def add(
 
 
 @app.command(short_help="Update a variable.")
+@add_json_option()
 @simple_lookup_key(entity_name=EntityNameEnum.VARIABLE)
 def update(
     id: str | None = None,

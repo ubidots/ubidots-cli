@@ -62,26 +62,25 @@ def test_machine_emit_success_with_data(capsys):
 
 def test_machine_emit_error(capsys):
     fmt = MachineOutputFormatter(command="devices get")
-    exc = ValueError("Not found")
     with pytest.raises(typer.Exit) as exc_info:
-        fmt.emit_error(exc, message="Device not found.", hint="Check the label.")
-    assert exc_info.value.exit_code == 1
-    out = json.loads(capsys.readouterr().out)
-    assert out["status"] == "error"
-    assert out["data"] is None
-    assert out["error"]["type"] == "ValueError"
-    assert out["error"]["message"] == "Device not found."
-    assert out["error"]["hint"] == "Check the label."
-    assert out["meta"]["exit_code"] == 1
-
-
-def test_machine_emit_error_no_hint(capsys):
-    fmt = MachineOutputFormatter(command="devices get")
-    with pytest.raises(typer.Exit):
-        fmt.emit_error(RuntimeError("boom"))
-    out = json.loads(capsys.readouterr().out)
-    assert out["error"]["hint"] is None
-    assert out["error"]["message"] == "boom"
+        fmt.emit_error(ValueError("Not found"), message="Device not found.", hint="Check the label.", exit_code=4)
+    captured = capsys.readouterr()
+    envelope = json.loads(captured.out)
+    assert exc_info.value.exit_code == 4
+    assert captured.err == ""
+    assert envelope == {
+        "status": "error",
+        "command": "devices get",
+        "data": None,
+        "error": {
+            "type": "ValueError",
+            "message": "Device not found.",
+            "hint": "Check the label.",
+            "status_code": None,
+            "details": None,
+        },
+        "meta": {"exit_code": 4, "timestamp": envelope["meta"]["timestamp"]},
+    }
 
 
 def test_human_emit_results_table():
@@ -112,20 +111,48 @@ def test_human_emit_results_raw_json(capsys):
     assert json.loads(out) == [{"id": "abc"}]
 
 
+def test_human_emit_results_empty_table_warns_on_stderr(capsys):
+    HumanOutputFormatter(command="devices list").emit_results([])
+    assert capsys.readouterr() == ("", "No results found.\n")
+
+
+def test_human_emit_results_empty_raw_json_is_an_empty_list(capsys):
+    HumanOutputFormatter(command="devices list", raw_json=True).emit_results([])
+    assert capsys.readouterr() == ("[]\n", "")
+
+
 def test_human_emit_success(capsys):
-    fmt = HumanOutputFormatter(command="devices delete", raw_json=False)
     with pytest.raises(typer.Exit) as exc_info:
-        fmt.emit_success("Done.")
+        HumanOutputFormatter(command="devices delete").emit_success("Done.", data={"id": "abc"})
     assert exc_info.value.exit_code == 0
-    assert "[DONE]" in capsys.readouterr().out
+    assert capsys.readouterr() == ("\n> [DONE]: Done.\n\n", "")
+
+
+def test_human_emit_success_raw_json(capsys):
+    with pytest.raises(typer.Exit) as exc_info:
+        HumanOutputFormatter(command="devices delete", raw_json=True).emit_success("Done.", data={"id": "abc"})
+    captured = capsys.readouterr()
+    assert exc_info.value.exit_code == 0
+    assert json.loads(captured.out) == {"message": "Done.", "id": "abc"}
+    assert captured.err == ""
 
 
 def test_human_emit_error(capsys):
-    fmt = HumanOutputFormatter(command="devices get", raw_json=False)
     with pytest.raises(typer.Exit) as exc_info:
-        fmt.emit_error(RuntimeError("boom"), message="Something failed.")
+        HumanOutputFormatter(command="devices get").emit_error(RuntimeError("boom"), hint="Try again.")
     assert exc_info.value.exit_code == 1
-    assert "[ERROR]" in capsys.readouterr().out
+    assert capsys.readouterr() == ("", "\n> [ERROR]: boom\n\n[HINT]: Try again.\n\n")
+
+
+def test_human_emit_error_raw_json(capsys):
+    with pytest.raises(typer.Exit) as exc_info:
+        HumanOutputFormatter(command="devices get", raw_json=True).emit_error(RuntimeError("boom"))
+    captured = capsys.readouterr()
+    assert exc_info.value.exit_code == 1
+    assert captured.out == ""
+    assert json.loads(captured.err) == {
+        "error": {"type": "RuntimeError", "message": "boom", "hint": None, "status_code": None, "details": None}
+    }
 
 
 def test_resolve_formatter_flag_takes_priority(monkeypatch):
@@ -169,7 +196,8 @@ def test_resolve_formatter_json_flag_gives_human_raw(monkeypatch):
 def test_resolve_formatter_none_active_config_falls_to_default(monkeypatch):
     monkeypatch.delenv("UBIDOTS_OUTPUT_FORMAT", raising=False)
     result = resolve_formatter(flag=None, active_config=None, command="config")
-    assert isinstance(result, MachineOutputFormatter)
+    assert isinstance(result, HumanOutputFormatter)
+    assert result.raw_json is False
 
 
 def test_resolve_formatter_invalid_env_var_falls_to_profile(monkeypatch):

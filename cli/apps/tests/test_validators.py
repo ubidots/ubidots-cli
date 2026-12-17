@@ -2,7 +2,6 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 
-import click
 import pytest
 import typer
 
@@ -63,7 +62,7 @@ class TestMissingBundledFilesRaiseActionableError(TestCase):
     def test_read_bundled_dtd_raises_click_exception_when_missing(self):
         with (
             patch("cli.apps.validators.DTD_PATH", Path("/nonexistent.dtd")),
-            pytest.raises(click.ClickException) as ctx,
+            pytest.raises(typer.TyperException) as ctx,
         ):
             read_bundled_dtd()
         self.assertIn("Bundled DTD", ctx.value.message)
@@ -72,7 +71,7 @@ class TestMissingBundledFilesRaiseActionableError(TestCase):
     def test_read_bundled_default_menu_raises_click_exception_when_missing(self):
         with (
             patch("cli.apps.validators.DEFAULT_MENU_PATH", Path("/nonexistent.xml")),
-            pytest.raises(click.ClickException) as ctx,
+            pytest.raises(typer.TyperException) as ctx,
         ):
             read_bundled_default_menu()
         self.assertIn("default menu XML", ctx.value.message)
@@ -80,7 +79,7 @@ class TestMissingBundledFilesRaiseActionableError(TestCase):
     def test_validate_menu_xml_raises_click_exception_when_dtd_missing(self):
         with (
             patch("cli.apps.validators.DTD_PATH", Path("/nonexistent.dtd")),
-            pytest.raises(click.ClickException) as ctx,
+            pytest.raises(typer.TyperException) as ctx,
         ):
             validate_menu_xml(
                 "<tree><body><section text='x'><menu label='y'><item label='z'/></menu></section></body></tree>"

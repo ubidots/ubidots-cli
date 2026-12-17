@@ -201,7 +201,7 @@ def extract_profile_paths(config: dict, config_file: Path) -> tuple[str, str]:
 
 def validate_profile_config(profile_config: dict, profile_file: Path) -> ProfileConfigModel:
 
-    required_fields = set(ProfileConfigModel.model_fields.keys()) - _OAUTH_OPTIONAL_FIELDS
+    required_fields = set(ProfileConfigModel.model_fields.keys()) - _OAUTH_OPTIONAL_FIELDS - {"output_format"}
     missing_fields = required_fields - profile_config.keys()
     if missing_fields:
         raise ProfileConfigMissingFieldsError(missing_fields=missing_fields, profile_file=profile_file)

@@ -12,7 +12,6 @@ Per-module breakdown of responsibilities, key files, data models, and API routes
 |---|---|
 | `cli/main.py` | Entry point; registers all sub-apps |
 | `cli/settings.py` | Three-tier settings (Config / Functions / Pages) |
-| `cli/compat.py` | Python version compatibility utilities |
 | `cli/commons/` | Shared utilities used by all modules |
 | `cli/config/` | Credential and profile management |
 | `cli/devices/` | Device CRUD |
@@ -30,6 +29,9 @@ Shared code used by all modules. No module-specific logic lives here.
 |---|---|
 | `decorators.py` | Composable CLI option decorators (`@add_verbose_option`, `@simple_lookup_key`, etc.) |
 | `enums.py` | Shared enums: `MessageColorEnum`, `TableColorEnum`, `EntityNameEnum`, `OutputFormatFieldsEnum` |
+| `formatters.py` | `OutputFormatter` implementations and `resolve_formatter()` |
+| `output.py` | Requested format, error payload and `exit_with_error()` |
+| `root_group.py` | `RootGroup`: renders the errors no command handled in the requested format |
 | `models.py` | Base Pydantic models with YAML/TOML serialization (`BaseYAMLDumpModel`, `BaseTOMLDumpModel`) |
 | `pipelines.py` | `Pipeline` and `PipelineStep` base classes |
 | `utils.py` | `build_endpoint()`, `get_instance_key()`, `check_response_status()`, `exit_with_error_message()`, `load_yaml()` |

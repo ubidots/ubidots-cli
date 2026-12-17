@@ -8,6 +8,7 @@ import typer
 import yaml
 
 from cli.commons.enums import MessageColorEnum
+from cli.commons.output import exit_with_error
 from cli.commons.validators import is_valid_object_id
 
 
@@ -30,24 +31,8 @@ def get_instance_key(id: str | None = None, label: str | None = None) -> str:
     raise typer.BadParameter(error_message)
 
 
-def exit_with_error_message(exception: Exception, message: str = "", hint: str = "") -> NoReturn:
-    message = message or str(exception)
-    typer.echo(
-        typer.style(
-            text=f"\n> [ERROR]: {message}\n",
-            fg=MessageColorEnum.ERROR,
-            bold=True,
-        )
-    )
-    if hint:
-        typer.echo(
-            typer.style(
-                text=f"[HINT]: {hint}\n",
-                fg=MessageColorEnum.HINT,
-                bold=True,
-            )
-        )
-    raise typer.Exit(1) from exception
+def exit_with_error_message(exception: Exception, message: str = "", hint: str = "", exit_code: int = 1) -> NoReturn:
+    exit_with_error(exception=exception, message=message, hint=hint, exit_code=exit_code)
 
 
 def exit_with_success_message(

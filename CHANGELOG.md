@@ -1,6 +1,44 @@
 # Changelog
 
-## [Unreleased]
+## [3.0.0] - Unreleased
+
+### 🔄 Breaking Changes
+
+- **Default output is now a table.** It replaces the `machine` default from 2.0.0. Profiles that already
+  have `output_format` keep it: 2.x wrote `output_format: machine` in every profile, so delete that line
+  from `~/.ubidots_cli/profiles/<name>.yaml` to get tables. Commands that do not read a profile
+  (`config`, `functions dev`, `pages dev`, `apps menu default`) use tables unless you pass `--format` or
+  set `UBIDOTS_OUTPUT_FORMAT`. Scripts should set the format explicitly. Closes SC-9507.
+- **`--format json` prints only JSON.** Success messages are now `{"message": ...}` on stdout, and errors are
+  `{"error": {...}}` on stderr with stdout empty. Before, both were styled text on stdout.
+- **Text errors go to stderr** in the `table` format.
+- `error.message` holds the message from the API instead of the raw response body. The body is in
+  `error.details`, and the HTTP status in `error.status_code`.
+- `apps` commands and `whoami` honor `UBIDOTS_OUTPUT_FORMAT` and the profile format.
+- `pages dev logs` exits with `1` when there is no log file.
+- **Python 3.12 or later is required.** The package declared 3.9, but the code already used 3.12 syntax.
+
+### ✨ Added
+
+- `--json`, a shortcut for `--format json`, in every command that has `--format`.
+- Usage errors, network failures and invalid profiles follow the requested format.
+- `apps menu set` and `apps menu reset` accept `--format`.
+- `functions run`, `functions logs`, `functions dev logs`, `pull`, `add` and `pages dev clean` return data in
+  `json` and `machine`.
+- An empty table reports "No results found." on stderr.
+
+### 🐛 Bug Fixes
+
+- `--help` no longer fails on new installations. `typer` 0.15 does not work with `click` 8.2 or later, and the
+  package allowed that combination.
+
+### 📦 Dependencies
+
+- Updated every dependency to its latest release, including `typer` 0.29, `httpx` 0.29, `rich` 15, `lxml` 6 and
+  `podman` 5.
+- Removed the ones that were not used: `click`, `croniter`, `inquirerpy`, `psutil`, `tomli` and `tomli-w`.
+
+## [2.1.2]
 
 ### ✨ Added
 

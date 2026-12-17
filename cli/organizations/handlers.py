@@ -1,5 +1,6 @@
+from typing import NoReturn
+
 import httpx
-import typer
 
 from cli.commons.endpoint import build_endpoint
 from cli.commons.formatters import OutputFormatter
@@ -8,6 +9,16 @@ from cli.organizations.constants import ORG_DETAIL_ROUTE
 from cli.organizations.constants import ORG_LIST_ROUTE
 
 REQUEST_TIMEOUT = 30.0
+NOT_FOUND_EXIT_CODE = 4
+
+
+def _exit_organization_not_found(org_id: str, response: httpx.Response, formatter: OutputFormatter) -> NoReturn:
+    message = f"Organization not found: {org_id}"
+    formatter.emit_error(
+        httpx.HTTPStatusError(message=message, request=response.request, response=response),
+        message=message,
+        exit_code=NOT_FOUND_EXIT_CODE,
+    )
 
 
 def list_organizations(
@@ -54,8 +65,7 @@ def get_organization(
     if response.status_code == httpx.codes.OK:
         formatter.emit_results(response.json())
     elif response.status_code == httpx.codes.NOT_FOUND:
-        typer.echo(f"Organization not found: {org_id}", err=True)
-        raise typer.Exit(4)
+        _exit_organization_not_found(org_id=org_id, response=response, formatter=formatter)
     else:
         formatter.emit_error(
             httpx.HTTPStatusError(
@@ -122,8 +132,7 @@ def update_organization(
     if response.status_code == httpx.codes.OK:
         formatter.emit_results(response.json())
     elif response.status_code == httpx.codes.NOT_FOUND:
-        typer.echo(f"Organization not found: {org_id}", err=True)
-        raise typer.Exit(4)
+        _exit_organization_not_found(org_id=org_id, response=response, formatter=formatter)
     else:
         formatter.emit_error(
             httpx.HTTPStatusError(
@@ -148,8 +157,7 @@ def delete_organization(
     if response.status_code in {httpx.codes.OK, httpx.codes.NO_CONTENT}:
         formatter.emit_success(f"Organization {org_id} deleted.")
     elif response.status_code == httpx.codes.NOT_FOUND:
-        typer.echo(f"Organization not found: {org_id}", err=True)
-        raise typer.Exit(4)
+        _exit_organization_not_found(org_id=org_id, response=response, formatter=formatter)
     else:
         formatter.emit_error(
             httpx.HTTPStatusError(

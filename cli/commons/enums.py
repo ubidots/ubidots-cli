@@ -1,4 +1,4 @@
-from cli.compat import StrEnum
+from enum import StrEnum
 
 
 class MessageColorEnum(StrEnum):
@@ -51,4 +51,4 @@ class OutputFormatFieldsEnum(StrEnum):
 
     @classmethod
     def get_default_format(cls) -> "OutputFormatFieldsEnum":
-        return cls.MACHINE
+        return cls.TABLE

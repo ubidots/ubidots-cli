@@ -1,4 +1,3 @@
-from io import BytesIO
 from unittest import TestCase
 from unittest.mock import ANY
 from unittest.mock import MagicMock
@@ -7,12 +6,6 @@ from unittest.mock import patch
 from typer.testing import CliRunner
 
 from cli.organizations.commands import app as organizations_app
-
-
-class TTYBytesIO(BytesIO):
-    def isatty(self):
-        return True
-
 
 runner = CliRunner()
 
@@ -256,12 +249,16 @@ class TestDeleteCommand(TestCase):
         )
 
     def test_delete_interactive_confirm_yes(self, mock_delete, _):
-        result = runner.invoke(organizations_app, ["delete", "--id", "org123"], input=TTYBytesIO(b"y\n"))
+        with patch("cli.organizations.commands.sys") as mock_sys:
+            mock_sys.stdin.isatty.return_value = True
+            result = runner.invoke(organizations_app, ["delete", "--id", "org123"], input="y\n")
         self.assertEqual(result.exit_code, 0, result.output)
         mock_delete.assert_called_once()
 
     def test_delete_interactive_confirm_no(self, mock_delete, _):
-        result = runner.invoke(organizations_app, ["delete", "--id", "org123"], input=TTYBytesIO(b"n\n"))
+        with patch("cli.organizations.commands.sys") as mock_sys:
+            mock_sys.stdin.isatty.return_value = True
+            result = runner.invoke(organizations_app, ["delete", "--id", "org123"], input="n\n")
         self.assertEqual(result.exit_code, 0)
         mock_delete.assert_not_called()
 

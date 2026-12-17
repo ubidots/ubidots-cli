@@ -18,6 +18,7 @@ from cli.auth import redaction
 from cli.auth.enums import TokenTypeEnum
 from cli.auth.exceptions import InvalidTokenSignatureError
 from cli.auth.exceptions import JwksUnavailableError
+from cli.auth.exceptions import SessionExpiredError
 from cli.auth.jwks_cache import JwksCachePath
 from cli.auth.jwks_cache import JwksTTLSeconds
 from cli.auth.jwks_cache import decode_jwt
@@ -30,7 +31,9 @@ from cli.auth.oauth_client import exchange_code_for_tokens
 from cli.auth.oauth_client import generate_pkce_pair
 from cli.auth.oauth_client import generate_state
 from cli.auth.oauth_client import revoke_refresh_token
+from cli.commons.decorators import add_json_option
 from cli.commons.enums import MessageColorEnum
+from cli.commons.enums import OutputFormatFieldsEnum
 from cli.commons.exceptions import AuthorizationDeniedError
 from cli.commons.exceptions import CSRFMismatchError
 from cli.commons.exceptions import LoginTimeoutError
@@ -38,6 +41,7 @@ from cli.commons.exceptions import RevokeNetworkError
 from cli.commons.exceptions import RevokeRemoteError
 from cli.commons.exceptions import TokenExchangeError
 from cli.commons.exceptions import UnknownOAuthClientError
+from cli.commons.formatters import resolve_formatter
 from cli.config.helpers import profile_exists
 from cli.config.helpers import read_cli_configuration
 from cli.config.helpers import save_profile_configuration
@@ -449,6 +453,7 @@ def logout(
         raise typer.Exit(0)
 
 
+@add_json_option()
 def whoami(
     profile: Annotated[
         str,
@@ -458,13 +463,10 @@ def whoami(
             help="Profile to check. Defaults to the active profile.",
         ),
     ] = "",
-    json_output: Annotated[
-        bool,
-        typer.Option(
-            "--json",
-            help="Output as JSON instead of plain text.",
-        ),
-    ] = False,
+    output_format: Annotated[
+        OutputFormatFieldsEnum | None,
+        typer.Option("--format"),
+    ] = None,
     api_domain: Annotated[
         str,
         typer.Option(
@@ -480,9 +482,13 @@ def whoami(
     with redaction.redaction_session():
         _profile_name, current_config, _ = _resolve_active_config(profile or None)
         resolved_api_domain = _resolve_api_domain(api_domain, current_config)
+        formatter = resolve_formatter(flag=output_format, active_config=current_config, command="whoami")
 
         if current_config.auth_method != AuthHeaderTypeEnum.OAUTH2 or not current_config.access_token:
-            _emit("No OAuth session. Profile is using a static API token.")
+            message = "No OAuth session. Profile is using a static API token."
+            if formatter.structured:
+                formatter.emit_success(message)
+            _emit(message)
             raise typer.Exit(0)
 
         redaction.register_secret(current_config.access_token)
@@ -495,21 +501,30 @@ def whoami(
                 cache_path=jwks_cache_path,
                 ttl=jwks_ttl,
             )
-        except JwksUnavailableError:
-            _emit_error("Could not fetch JWKS for verification. Try again later or use a different API domain.")
-            raise typer.Exit(1) from None
+        except JwksUnavailableError as error:
+            formatter.emit_error(
+                error,
+                message="Could not fetch JWKS for verification.",
+                hint="Try again later or use a different API domain.",
+                exit_code=1,
+            )
 
         try:
             claims = decode_jwt(current_config.access_token, jwks)
-        except InvalidTokenSignatureError:
-            _emit_error("Invalid token — your session may be compromised. Run 'ubidots login' again.")
-            raise typer.Exit(5) from None
+        except InvalidTokenSignatureError as error:
+            formatter.emit_error(
+                error,
+                message="Invalid token — your session may be compromised.",
+                hint="Run 'ubidots login' again.",
+                exit_code=5,
+            )
 
         now_utc = datetime.now(UTC)
         now_seconds = int(now_utc.timestamp())
         if claims.exp <= now_seconds:
-            _emit_error("Session expired. Run 'ubidots login' again.")
-            raise typer.Exit(3)
+            formatter.emit_error(
+                SessionExpiredError(), message="Session expired.", hint="Run 'ubidots login' again.", exit_code=3
+            )
 
         # Calculate expires_in (clamped to 0 if negative)
         expires_in = max(0, claims.exp - now_seconds)
@@ -518,7 +533,7 @@ def whoami(
         expires_at_dt = datetime.fromtimestamp(claims.exp, tz=UTC)
         expires_at_iso = expires_at_dt.isoformat(timespec="seconds").replace("+00:00", "Z")
 
-        if json_output:
+        if formatter.structured:
             output = {
                 "email": claims.email,
                 "user_type": claims.user_type,
@@ -527,7 +542,7 @@ def whoami(
                 "expires_at": expires_at_iso,
                 "expires_in": expires_in,
             }
-            typer.echo(json.dumps(output))
+            formatter.emit_results(output)
         else:
             output_lines = [
                 f"email: {claims.email}",
