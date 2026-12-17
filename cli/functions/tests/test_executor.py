@@ -744,6 +744,7 @@ class TestCleanFunctions(TestCase):
                 MockGetContainerManagerStep.return_value,
                 MockCleanFunctionsStep.return_value,
             ],
+            success_message="Local functions environment cleaned.",
             formatter=ANY,
         )
 

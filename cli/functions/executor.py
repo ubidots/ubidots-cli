@@ -244,7 +244,7 @@ def logs_function(
             pipelines.GetContainerManagerStep(),
             pipelines.GetContainerKeyStep(),
             pipelines.GetFunctionLogsStep(tail=tail, follow=follow),
-            pipelines.PrintkeyStep(key="logs"),
+            pipelines.PrintkeyStep(key="logs", emits_result=True),
         ]
         pipeline = Pipeline(steps, formatter=formatter)
         pipeline.run(
@@ -354,7 +354,7 @@ def clean_functions(
         pipelines.GetContainerManagerStep(),
         pipelines.CleanFunctionsStep(),
     ]
-    pipeline = Pipeline(steps, formatter=formatter)
+    pipeline = Pipeline(steps, success_message="Local functions environment cleaned.", formatter=formatter)
     pipeline.run(
         {
             "overwrite": {

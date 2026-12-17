@@ -2,6 +2,7 @@ from typing import Annotated
 
 import typer
 
+from cli.commons.decorators import add_json_option
 from cli.commons.enums import OutputFormatFieldsEnum
 from cli.commons.formatters import resolve_formatter
 from cli.commons.styles import custom_prompt
@@ -46,6 +47,7 @@ def get_interactive_configuration() -> dict:
     }
 
 
+@add_json_option()
 def config(
     default: Annotated[
         str,
@@ -58,9 +60,9 @@ def config(
     interactive: Annotated[
         bool,
         typer.Option(
-            "--no-interactive",
-            "-n",
-            help=("Disable interactive mode and create config file with default values."),
+            "--interactive/--no-interactive",
+            " /-n",
+            help=("Prompt for every value, or create the profile from the given options."),
         ),
     ] = settings.CONFIG.DEFAULT_INTERACTIVE,
     profile: Annotated[
@@ -101,7 +103,7 @@ def config(
         typer.Option(
             "--format",
             "-f",
-            help="Output format (machine, json, table).",
+            help="Output format (table, json, machine).",
         ),
     ] = None,
 ):

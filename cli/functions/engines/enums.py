@@ -1,4 +1,4 @@
-from cli.compat import StrEnum
+from enum import StrEnum
 
 
 class FunctionEngineTypeEnum(StrEnum):

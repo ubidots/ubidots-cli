@@ -8,23 +8,22 @@ from pathlib import Path
 from typing import IO
 from typing import Any
 
-import typer
 import yaml
 from docker.models.containers import Container
 from docker.models.networks import Network
 from pydantic import ValidationError
 
-from cli.commons.enums import MessageColorEnum
-from cli.commons.helpers import argo_container_manager  # noqa: F401
+from cli.commons.helpers import argo_container_manager  # ruff: ignore[unused-import]
 from cli.commons.helpers import find_available_ports
 from cli.commons.helpers import is_port_available
-from cli.commons.helpers import verify_and_fetch_images  # noqa: F401
+from cli.commons.helpers import verify_and_fetch_images  # ruff: ignore[unused-import]
 from cli.functions.engines.docker.client import FunctionDockerClient
 from cli.functions.engines.docker.container import FunctionDockerContainerManager
 from cli.functions.engines.enums import ArgoMethodEnum
 from cli.functions.engines.enums import ContainerStatusEnum
 from cli.functions.engines.enums import FunctionEngineTypeEnum
 from cli.functions.engines.enums import TargetTypeEnum
+from cli.functions.engines.exceptions import ContainerAlreadyRunningException
 from cli.functions.engines.exceptions import ContainerNotFoundException
 from cli.functions.engines.models import ArgoAdapterBaseModel
 from cli.functions.engines.models import ArgoAdapterMiddlewareAllowedMethodsBaseModel
@@ -233,10 +232,7 @@ def frie_container_manager(
             return None
 
         if container.status == ContainerStatusEnum.RUNNING:
-            message = f"* The function with label '{label}' is already running.\n"
-            styled_message = typer.style(message, fg=MessageColorEnum.WARNING, bold=True)
-            typer.echo(styled_message)
-            raise typer.Exit(1)
+            raise ContainerAlreadyRunningException(container_name=label)
 
         return container
 

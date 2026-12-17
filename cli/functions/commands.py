@@ -9,6 +9,7 @@ from typing import no_type_check
 import typer
 
 from cli.commons.decorators import add_filter_option
+from cli.commons.decorators import add_json_option
 from cli.commons.decorators import add_pagination_options
 from cli.commons.decorators import add_sort_by_option
 from cli.commons.decorators import add_verbose_option
@@ -40,6 +41,7 @@ dev_app = typer.Typer(help="Local development commands for functions.")
 
 
 @dev_app.command(name="add", help=DEV_ADD_COMMAND_HELP_TEXT)
+@add_json_option()
 @add_verbose_option()
 def create_function(
     name: Annotated[
@@ -131,6 +133,7 @@ def create_function(
 
 
 @dev_app.command(name="init", hidden=True, help="Deprecated: Use 'dev add' instead.")
+@add_json_option()
 @add_verbose_option()
 def create_function_deprecated(
     name: Annotated[
@@ -219,6 +222,7 @@ def create_function_deprecated(
 
 
 @dev_app.command(name="start", help="Start the local functions development server.")
+@add_json_option()
 @add_verbose_option()
 def start_function(
     output_format: Annotated[
@@ -235,6 +239,7 @@ def start_function(
 
 
 @dev_app.command(name="stop", help="Stop the local functions development server.")
+@add_json_option()
 @add_verbose_option()
 def stop_function(
     output_format: Annotated[
@@ -251,6 +256,7 @@ def stop_function(
 
 
 @dev_app.command(name="restart", help="Restart the local functions development server.")
+@add_json_option()
 @add_verbose_option()
 def restart_function(
     output_format: Annotated[
@@ -267,6 +273,7 @@ def restart_function(
 
 
 @dev_app.command(name="status", help="Check the status of the local functions development server.")
+@add_json_option()
 @add_verbose_option()
 def status_function(
     output_format: Annotated[
@@ -283,6 +290,7 @@ def status_function(
 
 
 @dev_app.command(name="logs", help="Display logs from the local functions development server.")
+@add_json_option()
 @add_verbose_option()
 def logs_function_local(
     tail: Annotated[
@@ -321,6 +329,7 @@ def logs_function_local(
 
 
 @dev_app.command(name="clean", help="Clean up local functions development environment.")
+@add_json_option()
 @add_verbose_option()
 def clean_functions(
     confirm: Annotated[
@@ -346,6 +355,7 @@ def clean_functions(
     short_help="Trigger a remote function.",
     rich_help_panel="Cloud Commands",
 )
+@add_json_option()
 @simple_lookup_key(entity_name=EntityNameEnum.FUNCTION)
 @add_verbose_option()
 def run_function(
@@ -385,6 +395,7 @@ def run_function(
     help="Retrieve and display logs from a remote function.",
     rich_help_panel="Cloud Commands",
 )
+@add_json_option()
 @simple_lookup_key(entity_name=EntityNameEnum.FUNCTION)
 @add_verbose_option()
 def logs_function_remote(
@@ -431,6 +442,7 @@ def logs_function_remote(
     short_help="Lists all available functions.",
     rich_help_panel="Cloud Commands",
 )
+@add_json_option()
 @add_pagination_options()
 @add_sort_by_option()
 @add_filter_option()
@@ -472,6 +484,7 @@ def list_functions(
     short_help="Adds a new function in the remote server.",
     rich_help_panel="Cloud Commands",
 )
+@add_json_option()
 def add_function(
     name: Annotated[str, typer.Argument(help="The name of the function.", show_default=False)],
     profile: Annotated[
@@ -547,6 +560,7 @@ def add_function(
     short_help="Retrieves a specific function using its id or label.",
     rich_help_panel="Cloud Commands",
 )
+@add_json_option()
 @simple_lookup_key(entity_name=EntityNameEnum.FUNCTION)
 @no_type_check
 def get_function(
@@ -580,6 +594,7 @@ def get_function(
 
 # CRUD: Update
 @app.command(name="update", short_help="Update a function.", rich_help_panel="Cloud Commands")
+@add_json_option()
 @simple_lookup_key(entity_name=EntityNameEnum.FUNCTION)
 def update_function(
     id: str | None = None,
@@ -658,6 +673,7 @@ def update_function(
     short_help="Deletes a specific function using its id or label.",
     rich_help_panel="Cloud Commands",
 )
+@add_json_option()
 @simple_lookup_key(entity_name=EntityNameEnum.FUNCTION)
 def delete_function(
     profile: Annotated[
@@ -693,6 +709,7 @@ def delete_function(
     help="Update and synchronize your local function code with the remote server.",
     rich_help_panel="Sync Commands",
 )
+@add_json_option()
 @add_verbose_option()
 def push_function(
     confirm: Annotated[
@@ -724,6 +741,7 @@ def push_function(
     help="Retrieve and update your local function code with the latest changes from the remote server.",
     rich_help_panel="Sync Commands",
 )
+@add_json_option()
 @add_verbose_option()
 def pull_function(
     remote_id: Annotated[

@@ -29,7 +29,7 @@ class ProfileConfigModel(BaseYAMLDumpModel):
     access_token: str = ""
     containerRepositoryBase: str = settings.CONFIG.DEFAULT_CONTAINER_REPOSITORY
     runtimes: list[str] = settings.CONFIG.DEFAULT_RUNTIMES
-    output_format: OutputFormatFieldsEnum = OutputFormatFieldsEnum.MACHINE
+    output_format: OutputFormatFieldsEnum | None = None
     oauth_client_id: str = ""
     refresh_token: str = ""
     expires_at: int = 0
@@ -58,6 +58,8 @@ class ProfileConfigModel(BaseYAMLDumpModel):
 
     def to_yaml_serializable_format(self):
         data = super().to_yaml_serializable_format()
+        if self.output_format is None:
+            data.pop("output_format")
         if self.auth_method != AuthHeaderTypeEnum.OAUTH2:
             for field, default in _OAUTH_FIELD_DEFAULTS.items():
                 if data.get(field) == default:

@@ -7,15 +7,16 @@ from cli.apps import executor
 from cli.apps.enums import MenuAlignmentEnum
 from cli.apps.enums import MenuModeEnum
 from cli.commons.decorators import add_filter_option
+from cli.commons.decorators import add_json_option
 from cli.commons.decorators import add_pagination_options
 from cli.commons.decorators import add_sort_by_option
 from cli.commons.decorators import simple_lookup_key
 from cli.commons.enums import DefaultInstanceFieldEnum
 from cli.commons.enums import EntityNameEnum
 from cli.commons.enums import OutputFormatFieldsEnum
+from cli.commons.formatters import resolve_formatter
 from cli.commons.utils import get_instance_key
 from cli.config.helpers import get_configuration
-from cli.settings import settings
 
 APP_HELP_TEXT = (
     "Tool for managing Ubidots Apps. "
@@ -37,6 +38,7 @@ menu_app = typer.Typer(help=MENU_HELP_TEXT)
 
 
 @app.command(name="list", short_help="Lists all available apps.")
+@add_json_option()
 @add_pagination_options()
 @add_sort_by_option()
 @add_filter_option()
@@ -54,9 +56,13 @@ def list_apps(
         str,
         typer.Option(help="Name of the profile to use for remote server communication."),
     ] = "",
-    format: OutputFormatFieldsEnum = settings.CONFIG.DEFAULT_OUTPUT_FORMAT,
+    output_format: Annotated[
+        OutputFormatFieldsEnum | None,
+        typer.Option("--format"),
+    ] = None,
 ):
     active_config = get_configuration(profile=profile)
+    formatter = resolve_formatter(flag=output_format, active_config=active_config, command="apps list")
     executor.list_apps_cmd(
         active_config=active_config,
         fields=fields,
@@ -64,11 +70,12 @@ def list_apps(
         sort_by=sort_by,
         page_size=page_size,
         page=page,
-        format=format,
+        formatter=formatter,
     )
 
 
 @menu_app.command(name="get", short_help="Reads the sidebar menu XML for an app.")
+@add_json_option()
 @simple_lookup_key(entity_name=EntityNameEnum.APP)
 @no_type_check
 def menu_get(
@@ -78,7 +85,10 @@ def menu_get(
         str,
         typer.Option(help="Name of the profile to use for remote server communication."),
     ] = "",
-    format: OutputFormatFieldsEnum = settings.CONFIG.DEFAULT_OUTPUT_FORMAT,
+    output_format: Annotated[
+        OutputFormatFieldsEnum | None,
+        typer.Option("--format"),
+    ] = None,
     output: Annotated[
         str,
         typer.Option(
@@ -90,10 +100,11 @@ def menu_get(
 ):
     app_key = get_instance_key(id=id, label=label)
     active_config = get_configuration(profile=profile)
+    formatter = resolve_formatter(flag=output_format, active_config=active_config, command="apps menu get")
     executor.get_menu_cmd(
         active_config=active_config,
         app_key=app_key,
-        format=format,
+        formatter=formatter,
         output=output,
     )
 
@@ -102,6 +113,7 @@ def menu_get(
     name="set",
     short_help="Updates the sidebar menu XML for an app (V2 DTD validated).",
 )
+@add_json_option()
 @simple_lookup_key(entity_name=EntityNameEnum.APP)
 @no_type_check
 def menu_set(
@@ -121,6 +133,10 @@ def menu_set(
         str,
         typer.Option(help="Name of the profile to use for remote server communication."),
     ] = "",
+    output_format: Annotated[
+        OutputFormatFieldsEnum | None,
+        typer.Option("--format"),
+    ] = None,
 ):
     if not file:
         error_message = "Provide --file <path> (or '-' for stdin)."
@@ -128,12 +144,14 @@ def menu_set(
 
     app_key = get_instance_key(id=id, label=label)
     active_config = get_configuration(profile=profile)
+    formatter = resolve_formatter(flag=output_format, active_config=active_config, command="apps menu set")
     executor.set_menu_cmd(
         active_config=active_config,
         app_key=app_key,
         file=file,
         alignment=alignment,
         mode=mode,
+        formatter=formatter,
     )
 
 
@@ -141,6 +159,7 @@ def menu_set(
     name="reset",
     short_help="Resets the sidebar menu to the platform default (DELETE).",
 )
+@add_json_option()
 @simple_lookup_key(entity_name=EntityNameEnum.APP)
 @no_type_check
 def menu_reset(
@@ -154,13 +173,19 @@ def menu_reset(
         str,
         typer.Option(help="Name of the profile to use for remote server communication."),
     ] = "",
+    output_format: Annotated[
+        OutputFormatFieldsEnum | None,
+        typer.Option("--format"),
+    ] = None,
 ):
     app_key = get_instance_key(id=id, label=label)
     active_config = get_configuration(profile=profile)
+    formatter = resolve_formatter(flag=output_format, active_config=active_config, command="apps menu reset")
     executor.reset_menu_cmd(
         active_config=active_config,
         app_key=app_key,
         yes=yes,
+        formatter=formatter,
     )
 
 
@@ -168,11 +193,16 @@ def menu_reset(
     name="default",
     short_help="Prints the bundled default menu template (offline, no auth).",
 )
+@add_json_option()
 @no_type_check
 def menu_default(
-    format: OutputFormatFieldsEnum = settings.CONFIG.DEFAULT_OUTPUT_FORMAT,
+    output_format: Annotated[
+        OutputFormatFieldsEnum | None,
+        typer.Option("--format"),
+    ] = None,
 ):
-    executor.default_menu_cmd(format=format)
+    formatter = resolve_formatter(flag=output_format, active_config=None, command="apps menu default")
+    executor.default_menu_cmd(formatter=formatter)
 
 
 @menu_app.command(

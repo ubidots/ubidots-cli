@@ -4,6 +4,7 @@ from typing import no_type_check
 import typer
 
 from cli.commons.decorators import add_filter_option
+from cli.commons.decorators import add_json_option
 from cli.commons.decorators import add_pagination_options
 from cli.commons.decorators import add_sort_by_option
 from cli.commons.decorators import simple_lookup_key
@@ -28,6 +29,7 @@ app = typer.Typer(help="Device management and operations.")
 
 
 @app.command(short_help="Deletes a specific device using its id or label.")
+@add_json_option()
 @simple_lookup_key(entity_name=EntityNameEnum.DEVICE)
 def delete(
     id: str | None = None,
@@ -48,6 +50,7 @@ def delete(
 
 
 @app.command(short_help="Retrieves a specific device using its id or label.")
+@add_json_option()
 @simple_lookup_key(entity_name=EntityNameEnum.DEVICE)
 @no_type_check
 def get(
@@ -78,6 +81,7 @@ def get(
 
 
 @app.command(short_help="Lists all available devices.")
+@add_json_option()
 @add_pagination_options()
 @add_sort_by_option()
 @add_filter_option()
@@ -114,6 +118,7 @@ def list(
 
 
 @app.command(short_help="Adds a new device.")
+@add_json_option()
 def add(
     label: Annotated[str, typer.Argument(help="The label for the device.", show_default=False)],
     name: Annotated[str, typer.Option(help="The name of the device.")] = "",
@@ -154,6 +159,7 @@ def add(
 
 
 @app.command(short_help="Update a device.")
+@add_json_option()
 @simple_lookup_key(entity_name=EntityNameEnum.DEVICE)
 def update(
     id: str | None = None,

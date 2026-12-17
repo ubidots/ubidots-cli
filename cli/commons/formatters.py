@@ -1,111 +1,94 @@
-import contextlib
 import json
-import os
 from abc import ABC
 from abc import abstractmethod
-from datetime import UTC
-from datetime import datetime
 from typing import Any
 from typing import NoReturn
 
 import typer
 
 from cli.commons.enums import OutputFormatFieldsEnum
+from cli.commons.output import build_envelope
+from cli.commons.output import exit_with_error
+from cli.commons.output import format_from_env
+from cli.commons.output import update_session
 from cli.commons.styles import print_colored_table
-from cli.commons.utils import exit_with_error_message
 from cli.commons.utils import exit_with_success_message
 from cli.config.models import ProfileConfigModel
 
+NO_RESULTS_MESSAGE = "No results found."
+
 
 class OutputFormatter(ABC):
+    structured: bool = True
+
     def __init__(self, command: str) -> None:
         self.command = command
 
     @abstractmethod
-    def emit_results(self, results: list[dict] | dict, **table_kwargs: Any) -> None:
-        """Render API read results (list or single object). Does not exit."""
+    def emit_results(self, results: list[dict] | dict, **table_kwargs: Any) -> None: ...
 
     @abstractmethod
-    def emit_success(self, message: str, data: dict | None = None) -> NoReturn:
-        """Signal successful completion. Always raises typer.Exit(0).
-
-        `data` is only surfaced in machine mode; human mode ignores it.
-        """
+    def emit_success(self, message: str, data: dict | None = None) -> NoReturn: ...
 
     @abstractmethod
-    def emit_error(self, exception: Exception, message: str = "", hint: str | None = None) -> NoReturn:
-        """Signal failure. Always raises typer.Exit(1)."""
+    def emit_error(
+        self, exception: Exception, message: str = "", hint: str | None = None, exit_code: int = 1
+    ) -> NoReturn: ...
 
 
 class MachineOutputFormatter(OutputFormatter):
-    def _now(self) -> str:
-        return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-    def _dump(self, envelope: dict) -> None:
-        typer.echo(json.dumps(envelope))
-
     def emit_results(self, results: list[dict] | dict, **table_kwargs: Any) -> None:
-        self._dump(
-            {
-                "status": "success",
-                "command": self.command,
-                "data": results,
-                "error": None,
-                "meta": {"exit_code": 0, "timestamp": self._now()},
-            }
-        )
+        typer.echo(json.dumps(build_envelope(command=self.command, data=results)))
 
     def emit_success(self, message: str, data: dict | None = None) -> NoReturn:
-        payload: dict = {"message": message}
-        if data is not None:
-            payload.update(data)
-        self._dump(
-            {
-                "status": "success",
-                "command": self.command,
-                "data": payload,
-                "error": None,
-                "meta": {"exit_code": 0, "timestamp": self._now()},
-            }
-        )
+        self.emit_results({"message": message, **(data or {})})
         raise typer.Exit(0)
 
-    def emit_error(self, exception: Exception, message: str = "", hint: str | None = None) -> NoReturn:
-        self._dump(
-            {
-                "status": "error",
-                "command": self.command,
-                "data": None,
-                "error": {
-                    "type": type(exception).__name__,
-                    "message": message or str(exception),
-                    "hint": hint or None,
-                },
-                "meta": {"exit_code": 1, "timestamp": self._now()},
-            }
+    def emit_error(
+        self, exception: Exception, message: str = "", hint: str | None = None, exit_code: int = 1
+    ) -> NoReturn:
+        exit_with_error(
+            exception=exception,
+            message=message,
+            hint=hint,
+            exit_code=exit_code,
+            format=OutputFormatFieldsEnum.MACHINE,
+            command=self.command,
         )
-        raise typer.Exit(1)
 
 
 class HumanOutputFormatter(OutputFormatter):
     def __init__(self, command: str, raw_json: bool = False) -> None:
         super().__init__(command)
         self.raw_json = raw_json
+        self.structured = raw_json
 
     def emit_results(self, results: list[dict] | dict, **table_kwargs: Any) -> None:
         if self.raw_json:
             typer.echo(json.dumps(results))
-        else:
-            if isinstance(results, dict):
-                results = [results]
-            print_colored_table(results=results, **table_kwargs)
+            return
+        if not results:
+            typer.echo(NO_RESULTS_MESSAGE, err=True)
+            return
+        print_colored_table(results=[results] if isinstance(results, dict) else results, **table_kwargs)
 
     def emit_success(self, message: str, data: dict | None = None) -> NoReturn:
-        # data is intentionally not used in human mode — it carries machine-readable result keys only
+        if self.raw_json:
+            self.emit_results({"message": message, **(data or {})})
+            raise typer.Exit(0)
         exit_with_success_message(message)
 
-    def emit_error(self, exception: Exception, message: str = "", hint: str | None = None) -> NoReturn:
-        exit_with_error_message(exception=exception, message=message, hint=hint or "")
+    def emit_error(
+        self, exception: Exception, message: str = "", hint: str | None = None, exit_code: int = 1
+    ) -> NoReturn:
+        exit_with_error(
+            exception=exception,
+            message=message,
+            hint=hint,
+            exit_code=exit_code,
+            format=OutputFormatFieldsEnum.JSON if self.raw_json else OutputFormatFieldsEnum.TABLE,
+            command=self.command,
+        )
 
 
 def resolve_formatter(
@@ -113,23 +96,9 @@ def resolve_formatter(
     active_config: ProfileConfigModel | None,
     command: str,
 ) -> OutputFormatter:
-    """Resolve output format via priority: flag → UBIDOTS_OUTPUT_FORMAT env → profile → default (machine)."""
-    effective: OutputFormatFieldsEnum | None = flag
-
-    if effective is None:
-        env_val = os.environ.get("UBIDOTS_OUTPUT_FORMAT", "")
-        if env_val:
-            with contextlib.suppress(ValueError):
-                effective = OutputFormatFieldsEnum(env_val)
-
-    if effective is None and active_config is not None:
-        effective = active_config.output_format
-
-    if effective is None:
-        effective = OutputFormatFieldsEnum.get_default_format()
-
+    profile_format = active_config.output_format if active_config is not None else None
+    effective = flag or format_from_env() or profile_format or OutputFormatFieldsEnum.get_default_format()
+    update_session(format=effective, command=command)
     if effective == OutputFormatFieldsEnum.MACHINE:
         return MachineOutputFormatter(command=command)
-    if effective == OutputFormatFieldsEnum.JSON:
-        return HumanOutputFormatter(command=command, raw_json=True)
-    return HumanOutputFormatter(command=command, raw_json=False)
+    return HumanOutputFormatter(command=command, raw_json=effective == OutputFormatFieldsEnum.JSON)

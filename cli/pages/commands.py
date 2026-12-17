@@ -3,6 +3,7 @@ from typing import no_type_check
 
 import typer
 
+from cli.commons.decorators import add_json_option
 from cli.commons.decorators import add_pagination_options
 from cli.commons.decorators import add_sort_by_option
 from cli.commons.decorators import add_verbose_option
@@ -11,6 +12,7 @@ from cli.commons.enums import DefaultInstanceFieldEnum
 from cli.commons.enums import EntityNameEnum
 from cli.commons.enums import OutputFormatFieldsEnum
 from cli.commons.formatters import resolve_formatter
+from cli.commons.utils import exit_with_error_message
 from cli.commons.utils import get_instance_key
 from cli.commons.utils import sanitize_function_name
 from cli.config.helpers import get_configuration
@@ -53,6 +55,7 @@ FIELDS_PAGE_HELP_TEXT = (
 
 
 @dev_app.command(name="add", help=DEV_ADD_COMMAND_HELP_TEXT)
+@add_json_option()
 @add_verbose_option()
 def create_page(
     name: Annotated[
@@ -89,6 +92,7 @@ def create_page(
 
 
 @dev_app.command(name="init", hidden=True, help="Deprecated: Use 'dev add' instead.")
+@add_json_option()
 @add_verbose_option()
 def create_page_deprecated(
     name: Annotated[
@@ -124,6 +128,7 @@ def create_page_deprecated(
 
 
 @dev_app.command(name="start", help=START_COMMAND_HELP_TEXT)
+@add_json_option()
 @add_verbose_option()
 def start_page(
     output_format: Annotated[
@@ -140,6 +145,7 @@ def start_page(
 
 
 @dev_app.command(name="stop", help=STOP_COMMAND_HELP_TEXT)
+@add_json_option()
 @add_verbose_option()
 def stop_page(
     output_format: Annotated[
@@ -156,6 +162,7 @@ def stop_page(
 
 
 @dev_app.command(name="restart", help=RESTART_COMMAND_HELP_TEXT)
+@add_json_option()
 @add_verbose_option()
 def restart_page(
     output_format: Annotated[
@@ -172,6 +179,7 @@ def restart_page(
 
 
 @dev_app.command(name="status", help=STATUS_COMMAND_HELP_TEXT)
+@add_json_option()
 @add_verbose_option()
 def status_page(
     output_format: Annotated[
@@ -188,6 +196,7 @@ def status_page(
 
 
 @dev_app.command(name="list", help=LIST_COMMAND_HELP_TEXT)
+@add_json_option()
 @add_verbose_option()
 def list_pages(
     output_format: Annotated[
@@ -204,6 +213,7 @@ def list_pages(
 
 
 @dev_app.command(name="clean", help=CLEAN_COMMAND_HELP_TEXT)
+@add_json_option()
 @add_verbose_option()
 def clean_pages(
     confirm: Annotated[
@@ -221,6 +231,7 @@ def clean_pages(
 
 
 @dev_app.command(name="logs", help=LOGS_COMMAND_HELP_TEXT)
+@add_json_option()
 @add_verbose_option()
 def logs_page(
     tail: Annotated[
@@ -256,6 +267,7 @@ def logs_page(
     short_help="Lists all available pages.",
     rich_help_panel="Cloud Commands",
 )
+@add_json_option()
 @add_pagination_options()
 @add_sort_by_option()
 @no_type_check
@@ -293,6 +305,7 @@ def list_pages_cloud(
     short_help="Retrieves a specific page using its id or label.",
     rich_help_panel="Cloud Commands",
 )
+@add_json_option()
 @simple_lookup_key(entity_name=EntityNameEnum.PAGE)
 @no_type_check
 def get_page(
@@ -329,6 +342,7 @@ def get_page(
     short_help="Adds a new page in the remote server.",
     rich_help_panel="Cloud Commands",
 )
+@add_json_option()
 def add_page(
     name: Annotated[str, typer.Argument(help="The name of the page.", show_default=False)],
     profile: Annotated[
@@ -357,6 +371,7 @@ def add_page(
     short_help="Deletes a specific page using its id or label.",
     rich_help_panel="Cloud Commands",
 )
+@add_json_option()
 @simple_lookup_key(entity_name=EntityNameEnum.PAGE)
 def delete_page(
     profile: Annotated[
@@ -392,6 +407,7 @@ def delete_page(
     short_help="Updates a specific page using its id or label.",
     rich_help_panel="Cloud Commands",
 )
+@add_json_option()
 @simple_lookup_key(entity_name=EntityNameEnum.PAGE)
 def update_page(
     profile: Annotated[
@@ -415,8 +431,7 @@ def update_page(
     verbose: bool = False,
 ):
     if not new_name and not new_label:
-        typer.echo("Error: at least one of --new-name or --new-label is required.", err=True)
-        raise typer.Exit(1)
+        exit_with_error_message(typer.BadParameter("at least one of --new-name or --new-label is required."))
     page_key = get_instance_key(id=id, label=label)
     active_config = get_configuration(profile=profile)
     formatter = resolve_formatter(flag=output_format, active_config=active_config, command="pages update")
@@ -435,6 +450,7 @@ def update_page(
     help="Update and synchronize your local page code with the remote server.",
     rich_help_panel="Sync Commands",
 )
+@add_json_option()
 @add_verbose_option()
 def push_page(
     confirm: Annotated[
@@ -466,6 +482,7 @@ def push_page(
     help="Retrieve and update your local page code with the latest changes from the remote server.",
     rich_help_panel="Sync Commands",
 )
+@add_json_option()
 @add_verbose_option()
 def pull_page(
     remote_id: Annotated[

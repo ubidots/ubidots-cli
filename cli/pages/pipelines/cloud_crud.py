@@ -96,8 +96,8 @@ class CreatePageRemoteServerStep(PipelineStep):
             label=label,
         )
         if response.status_code not in {httpx.codes.OK, httpx.codes.CREATED}:
-            msg = f"Failed to create page: {response.text}"
-            raise RuntimeError(msg)
+            msg = f"HTTP {response.status_code} {response.reason_phrase}"
+            raise httpx.HTTPStatusError(message=msg, request=response.request, response=response)
         response_data = response.json()
         page_id = response_data.get("id", "")
         page_label = response_data.get("label", label)
@@ -107,6 +107,9 @@ class CreatePageRemoteServerStep(PipelineStep):
         data["page_label"] = page_label
         data["page_name"] = name
 
+        if self.is_structured(data):
+            data["formatter"].emit_results({"id": page_id, "label": page_label})
+            return data
         typer.echo(
             typer.style(
                 text=f"\n> [DONE]: Page with id {page_id} and label {page_label} created successfully.",

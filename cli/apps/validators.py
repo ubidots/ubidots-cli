@@ -1,6 +1,5 @@
 from pathlib import Path
 
-import click
 import typer
 from lxml import etree
 
@@ -16,7 +15,7 @@ def _require_bundled(path: Path, label: str) -> None:
             "Try reinstalling the package: `poetry install` (dev) or "
             "`pip install --force-reinstall ubidots-cli` (release)."
         )
-        raise click.ClickException(msg)
+        raise typer.TyperException(msg)
 
 
 def read_bundled_dtd() -> str:

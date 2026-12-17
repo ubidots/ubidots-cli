@@ -58,7 +58,7 @@ class TestProfileConfigModelDefaults(TestCase):
             access_token="",
             containerRepositoryBase=settings.CONFIG.DEFAULT_CONTAINER_REPOSITORY,
             runtimes=settings.CONFIG.DEFAULT_RUNTIMES,
-            output_format=OutputFormatFieldsEnum.MACHINE,
+            output_format=None,
             oauth_client_id="",
             refresh_token="",
             expires_at=0,
@@ -120,7 +120,7 @@ class TestProfileConfigModelOAuthValidation(TestCase):
             access_token="jwt",
             containerRepositoryBase=settings.CONFIG.DEFAULT_CONTAINER_REPOSITORY,
             runtimes=settings.CONFIG.DEFAULT_RUNTIMES,
-            output_format=OutputFormatFieldsEnum.MACHINE,
+            output_format=None,
             oauth_client_id="ubidots-cli",
             refresh_token="r-token",
             expires_at=10,
@@ -161,7 +161,6 @@ class TestProfileConfigSerialization:
             "access_token": "static",
             "containerRepositoryBase": settings.CONFIG.DEFAULT_CONTAINER_REPOSITORY,
             "runtimes": settings.CONFIG.DEFAULT_RUNTIMES,
-            "output_format": OutputFormatFieldsEnum.MACHINE.value,
         }
         # Action
         save_profile_configuration(profile="legacy", config_model=model)

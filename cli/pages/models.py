@@ -1,16 +1,16 @@
+import tomllib
 from abc import ABC
 from abc import abstractmethod
+from enum import StrEnum
 from pathlib import Path
 from typing import Any
 from typing import Literal
 from typing import TypedDict
 
-import tomli
 from pydantic import BaseModel
 from pydantic import Field
 
 from cli.commons.models import BaseYAMLDumpModel
-from cli.compat import StrEnum
 
 
 class AddPagePayload(TypedDict):
@@ -135,7 +135,7 @@ class BasePageModel(BaseModel, ABC):
 
         try:
             with Path(manifest_path).open("rb") as f:
-                toml_data = tomli.load(f)
+                toml_data = tomllib.load(f)
         except Exception as e:
             msg = f"Invalid TOML: {e}"
             raise ValueError(msg) from e

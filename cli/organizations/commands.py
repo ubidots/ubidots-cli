@@ -5,9 +5,11 @@ from typing import no_type_check
 
 import typer
 
+from cli.commons.decorators import add_json_option
 from cli.commons.decorators import add_pagination_options
 from cli.commons.enums import OutputFormatFieldsEnum
 from cli.commons.formatters import resolve_formatter
+from cli.commons.utils import exit_with_error_message
 from cli.config.helpers import get_configuration
 from cli.organizations import handlers
 from cli.organizations.constants import FIELDS_ORG_HELP_TEXT
@@ -21,6 +23,7 @@ def _org_key(org_id: str | None, label: str | None) -> str:
 
 
 @app.command(name="list", short_help="Lists all available organizations.")
+@add_json_option()
 @add_pagination_options()
 @no_type_check
 def list_organizations(
@@ -51,6 +54,7 @@ def list_organizations(
 
 
 @app.command(name="get", short_help="Retrieves a specific organization by id or label.")
+@add_json_option()
 @no_type_check
 def get_organization(
     org_id: Annotated[
@@ -71,11 +75,9 @@ def get_organization(
     ] = None,
 ):
     if org_id is not None and label is not None:
-        typer.echo("Error: flags --id and --label are mutually exclusive.", err=True)
-        raise typer.Exit(1)
+        exit_with_error_message(typer.BadParameter("flags --id and --label are mutually exclusive."))
     if org_id is None and label is None:
-        typer.echo("Error: provide --id or --label.", err=True)
-        raise typer.Exit(1)
+        exit_with_error_message(typer.BadParameter("provide --id or --label."))
 
     org_key = _org_key(org_id, label)
     active_config = get_configuration(profile=profile)
@@ -88,6 +90,7 @@ def get_organization(
 
 
 @app.command(name="create", short_help="Creates a new organization.")
+@add_json_option()
 def create_organization(
     name: Annotated[
         str | None,
@@ -103,8 +106,7 @@ def create_organization(
     ] = None,
 ):
     if not name:
-        typer.echo("Error: flag --name is required.", err=True)
-        raise typer.Exit(1)
+        exit_with_error_message(typer.BadParameter("flag --name is required."))
 
     active_config = get_configuration(profile=profile)
     formatter = resolve_formatter(flag=output_format, active_config=active_config, command="organizations create")
@@ -116,6 +118,7 @@ def create_organization(
 
 
 @app.command(name="update", short_help="Updates an existing organization.")
+@add_json_option()
 def update_organization(
     org_id: Annotated[
         str,
@@ -159,8 +162,7 @@ def update_organization(
     ] = None,
 ):
     if all(v is None for v in [name, label, description, is_active, app_key, properties]):
-        typer.echo("Error: at least one field to update must be provided.", err=True)
-        raise typer.Exit(1)
+        exit_with_error_message(typer.BadParameter("at least one field to update must be provided."))
 
     parsed_properties: dict | None = None
     if properties is not None:
@@ -169,8 +171,7 @@ def update_organization(
             if not isinstance(parsed_properties, dict):
                 raise ValueError
         except (json.JSONDecodeError, ValueError):
-            typer.echo("Error: --properties must be a valid JSON object.", err=True)
-            raise typer.Exit(1) from None
+            exit_with_error_message(typer.BadParameter("--properties must be a valid JSON object."))
 
     active_config = get_configuration(profile=profile)
     formatter = resolve_formatter(flag=output_format, active_config=active_config, command="organizations update")
@@ -188,6 +189,7 @@ def update_organization(
 
 
 @app.command(name="delete", short_help="Deletes an organization.")
+@add_json_option()
 def delete_organization(
     org_id: Annotated[
         str,
@@ -208,11 +210,10 @@ def delete_organization(
 ):
     if not yes:
         if not sys.stdin.isatty():
-            typer.echo("Error: Use --yes to confirm deletion in non-interactive mode.", err=True)
-            raise typer.Exit(1)
+            exit_with_error_message(typer.BadParameter("Use --yes to confirm deletion in non-interactive mode."))
         confirmed = typer.confirm(f"Delete organization {org_id}?", default=False)
         if not confirmed:
-            typer.echo("Aborted.")
+            typer.echo("Aborted.", err=True)
             raise typer.Exit(0)
 
     active_config = get_configuration(profile=profile)

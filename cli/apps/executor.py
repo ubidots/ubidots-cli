@@ -14,31 +14,22 @@ from cli.apps.enums import MenuModeEnum
 from cli.apps.validators import read_bundled_default_menu
 from cli.apps.validators import read_bundled_dtd
 from cli.apps.validators import validate_menu_xml
-from cli.commons.enums import OutputFormatFieldsEnum
-from cli.commons.styles import print_colored_table
-from cli.commons.utils import exit_with_error_message
-from cli.commons.utils import exit_with_success_message
 
 if TYPE_CHECKING:
     from cli.apps.models import SetMenuPayload
+    from cli.commons.formatters import OutputFormatter
     from cli.config.models import ProfileConfigModel
 
 
-def _exit_on_http_error(response: httpx.Response, message: str = "") -> None:
+def _exit_on_http_error(response: httpx.Response, formatter: OutputFormatter) -> None:
     if response.is_success:
         return
-    try:
-        body = response.json()
-        detail = body.get("detail") or body.get("message") or response.text
-    except (ValueError, AttributeError):
-        detail = response.text or response.reason_phrase
-    exit_with_error_message(
-        exception=httpx.HTTPStatusError(
-            message=detail,
+    formatter.emit_error(
+        httpx.HTTPStatusError(
+            message=f"HTTP {response.status_code} {response.reason_phrase}",
             request=response.request,
             response=response,
-        ),
-        message=f"{response.status_code} {detail}{(' — ' + message) if message else ''}",
+        )
     )
 
 
@@ -49,7 +40,7 @@ def list_apps_cmd(
     sort_by: str | None,
     page_size: int | None,
     page: int | None,
-    format: OutputFormatFieldsEnum,
+    formatter: OutputFormatter,
 ):
     response = handlers.list_apps(
         active_config=active_config,
@@ -59,39 +50,33 @@ def list_apps_cmd(
         page_size=page_size,
         page=page,
     )
-    _exit_on_http_error(response)
-    results = response.json().get("results", [])
-    if format == OutputFormatFieldsEnum.JSON:
-        typer.echo(json.dumps(results))
-    else:
-        print_colored_table(results=results)
+    _exit_on_http_error(response, formatter)
+    formatter.emit_results(response.json().get("results", []))
 
 
 def get_menu_cmd(
     active_config: ProfileConfigModel,
     app_key: str,
-    format: OutputFormatFieldsEnum,
+    formatter: OutputFormatter,
     output: str,
 ):
     response = handlers.get_menu(active_config=active_config, app_key=app_key)
-    _exit_on_http_error(response)
+    _exit_on_http_error(response, formatter)
     body = response.json()
 
-    if format == OutputFormatFieldsEnum.JSON:
-        content = json.dumps(body, indent=2 if output else None)
-    else:
-        content = body.get("menuXml", "")
-
     if output:
+        content = json.dumps(body, indent=2) if formatter.structured else body.get("menuXml", "")
         try:
             Path(output).write_text(content, encoding="utf-8")
         except OSError as e:
             msg = f"Cannot write to '{output}': {e}"
             raise typer.BadParameter(msg) from e
-        exit_with_success_message(f"Menu written to '{output}'.")
-        return
+        formatter.emit_success(f"Menu written to '{output}'.")
 
-    typer.echo(content)
+    if formatter.structured:
+        formatter.emit_results(body)
+    else:
+        typer.echo(body.get("menuXml", ""))
 
 
 def _read_menu_xml(file_path: str) -> str:
@@ -114,6 +99,7 @@ def set_menu_cmd(
     file: str,
     alignment: MenuAlignmentEnum,
     mode: MenuModeEnum,
+    formatter: OutputFormatter,
 ):
     xml = _read_menu_xml(file)
     validate_menu_xml(xml)
@@ -127,14 +113,15 @@ def set_menu_cmd(
         app_key=app_key,
         payload=payload,
     )
-    _exit_on_http_error(response)
-    exit_with_success_message(f"Menu updated for app '{app_key}'.")
+    _exit_on_http_error(response, formatter)
+    formatter.emit_success(f"Menu updated for app '{app_key}'.")
 
 
 def reset_menu_cmd(
     active_config: ProfileConfigModel,
     app_key: str,
     yes: bool,
+    formatter: OutputFormatter,
 ):
     if not yes:
         typer.confirm(
@@ -142,19 +129,19 @@ def reset_menu_cmd(
             abort=True,
         )
     response = handlers.reset_menu(active_config=active_config, app_key=app_key)
-    _exit_on_http_error(response)
-    exit_with_success_message(f"Menu reset for app '{app_key}'.")
+    _exit_on_http_error(response, formatter)
+    formatter.emit_success(f"Menu reset for app '{app_key}'.")
 
 
-def default_menu_cmd(format: OutputFormatFieldsEnum):
+def default_menu_cmd(formatter: OutputFormatter):
     menu_xml = read_bundled_default_menu()
-    if format == OutputFormatFieldsEnum.JSON:
+    if formatter.structured:
         body = {
             "menuMode": "default",
             "menuXml": menu_xml,
             "menuAlignment": "left",
         }
-        typer.echo(json.dumps(body))
+        formatter.emit_results(body)
     else:
         typer.echo(menu_xml)
 

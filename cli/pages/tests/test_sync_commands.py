@@ -123,7 +123,7 @@ class TestCloudCommandsIntegration(unittest.TestCase):
         result = self.runner.invoke(app, ["add", "--help"])
 
         self.assertEqual(result.exit_code, 0)
-        self.assertIn("NAME", result.stdout)
+        self.assertIn("The name of the page.", result.stdout)
         self.assertIn("--profile", result.stdout)
         self.assertIn("--label", result.stdout)
 

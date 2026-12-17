@@ -7,3 +7,8 @@ class InvalidTokenSignatureError(Exception):
 
 class JwksUnavailableError(Exception):
     pass
+
+
+class SessionExpiredError(Exception):
+    def __str__(self):
+        return "Session expired."

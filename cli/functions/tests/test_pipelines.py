@@ -1,3 +1,4 @@
+import json
 import zipfile
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -10,6 +11,7 @@ import pytest
 import respx
 import typer
 
+from cli.commons.formatters import HumanOutputFormatter
 from cli.config.models import ProfileConfigModel
 from cli.functions import pipelines
 from cli.functions.constants import PYTHON_3_9_BASE_RUNTIME
@@ -867,6 +869,36 @@ class TestPrintkeyStep:
         # Assert
         assert result == data
         mock_echo.assert_not_called()
+
+
+def test_text_steps_still_print_when_the_table_formatter_is_active(capsys):
+    data = {"target_url": "http://localhost:8042/fn", "formatter": HumanOutputFormatter(command="functions dev start")}
+    pipelines.PrintkeyStep(key="target_url").execute(data)
+    assert capsys.readouterr() == ("http://localhost:8042/fn\n", "")
+
+
+def test_local_logs_are_emitted_in_json(capsys):
+    data = {"logs": "line", "formatter": HumanOutputFormatter(command="functions dev logs", raw_json=True)}
+    pipelines.PrintkeyStep(key="logs", emits_result=True).execute(data)
+    assert json.loads(capsys.readouterr().out) == {"logs": "line"}
+
+
+def test_invoke_response_in_json(capsys):
+    data = {
+        "invoke_response": {"logs": ["a"], "response": {"result": {"ok": True}}, "start": 1000, "end": 1500},
+        "formatter": HumanOutputFormatter(command="functions run", raw_json=True),
+    }
+    pipelines.PrintInvokeResponseStep().execute(data)
+    assert json.loads(capsys.readouterr().out) == {"result": {"ok": True}, "logs": ["a"], "duration_ms": 500}
+
+
+def test_activation_logs_in_json(capsys):
+    data = {
+        "activation_logs": [{"_activation_id": "act-1", "logs": ["a"]}],
+        "formatter": HumanOutputFormatter(command="functions logs", raw_json=True),
+    }
+    pipelines.PrintActivationLogsStep().execute(data)
+    assert json.loads(capsys.readouterr().out) == [{"activation_id": "act-1", "logs": ["a"]}]
 
 
 def test_function_runtime_layer_type_enum_removed():

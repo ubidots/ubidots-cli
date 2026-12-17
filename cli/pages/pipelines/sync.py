@@ -202,7 +202,7 @@ class CheckRemotePageIdRequirementStep(PipelineStep):
             f"\n> [WARNING]: Ignoring provided remote ID '{remote_id}'. "
             f"Using page ID from local metadata '{page_id}' instead.\n"
         )
-        typer.echo(typer.style(text=warning_message, fg=MessageColorEnum.WARNING, bold=True))
+        typer.echo(typer.style(text=warning_message, fg=MessageColorEnum.WARNING, bold=True), err=True)
 
 
 class GetRemotePageDetailStep(PipelineStep):
@@ -370,6 +370,17 @@ class PrintPagePathStep(PipelineStep):
         project_path = data["project_path"]
         has_code = data.get("has_code", True)
         page_name = data["remote_page_detail"]["name"]
+
+        if self.is_structured(data):
+            data["formatter"].emit_results(
+                {
+                    "id": data.get("remote_id", ""),
+                    "name": page_name,
+                    "path": str(project_path),
+                    "has_code": has_code,
+                }
+            )
+            return data
 
         if data.get("is_new_page_pull", False):
             remote_id = data.get("remote_id", "")

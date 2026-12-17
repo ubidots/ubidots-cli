@@ -1,5 +1,9 @@
-import click
+from typing import Any
+
+import typer
 import typer.core
+from typer.core import TyperCommand
+from typer.core import TyperGroup
 from typer.models import DefaultPlaceholder
 
 
@@ -11,7 +15,7 @@ def _resolve_panel(obj: object) -> str | None:
     return val
 
 
-def _format_options_with_panels(cmd: click.Command, ctx: click.Context, formatter: click.HelpFormatter) -> None:
+def _format_options_with_panels(cmd: TyperCommand | TyperGroup, ctx: typer.Context, formatter: Any) -> None:
     """Write options grouped by rich_help_panel as plain-text sections."""
     args: list[tuple[str, str]] = []
     panels: dict[str | None, list[tuple[str, str]]] = {}
@@ -40,7 +44,7 @@ def _format_options_with_panels(cmd: click.Command, ctx: click.Context, formatte
                 formatter.write_dl(opts)
 
 
-def _format_commands_with_panels(cmd: click.MultiCommand, ctx: click.Context, formatter: click.HelpFormatter) -> None:
+def _format_commands_with_panels(cmd: TyperGroup, ctx: typer.Context, formatter: Any) -> None:
     """Write subcommands grouped by rich_help_panel as plain-text sections."""
     panels: dict[str | None, list[tuple[str, str]]] = {}
 
@@ -62,25 +66,25 @@ def _format_commands_with_panels(cmd: click.MultiCommand, ctx: click.Context, fo
                 formatter.write_dl(cmds)
 
 
-def _plain_text_help(cmd: click.Command, ctx: click.Context) -> str:
+def _plain_text_help(cmd: TyperCommand | TyperGroup, ctx: typer.Context) -> str:
     """Render help as plain text without Rich decorations."""
     formatter = ctx.make_formatter()
 
-    click.Command.format_usage(cmd, ctx, formatter)
-    click.Command.format_help_text(cmd, ctx, formatter)
+    cmd.format_usage(ctx, formatter)
+    cmd.format_help_text(ctx, formatter)
     _format_options_with_panels(cmd, ctx, formatter)
 
-    if isinstance(cmd, click.MultiCommand):
+    if isinstance(cmd, TyperGroup):
         _format_commands_with_panels(cmd, ctx, formatter)
 
-    click.Command.format_epilog(cmd, ctx, formatter)
+    cmd.format_epilog(ctx, formatter)
     return formatter.getvalue()
 
 
-def _machine_aware_get_help(self: click.Command, ctx: click.Context) -> str:
+def _machine_aware_get_help(self: TyperCommand | TyperGroup, ctx: typer.Context) -> str:
     return _plain_text_help(self, ctx)
 
 
 def install_machine_help_patch() -> None:
-    typer.core.TyperCommand.get_help = _machine_aware_get_help  # type: ignore[method-assign]
-    typer.core.TyperGroup.get_help = _machine_aware_get_help  # type: ignore[method-assign]
+    typer.core.TyperCommand.get_help = _machine_aware_get_help  # type: ignore[method-assign,assignment]
+    typer.core.TyperGroup.get_help = _machine_aware_get_help  # type: ignore[method-assign,assignment]

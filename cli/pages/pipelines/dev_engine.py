@@ -1,7 +1,7 @@
 import os
 import shutil
 import signal
-import subprocess  # noqa: S404
+import subprocess  # ruff: ignore[suspicious-subprocess-import]
 import sys
 import time
 from contextlib import suppress
@@ -268,13 +268,9 @@ class ShowPageLogsStep(PipelineStep):
         log_files = [f for f in (copy_log, hr_log) if f.exists()]
         if not log_files:
             msg = "No log file found. Has the page been started?"
-            if formatter:
-                formatter.emit_results({"error": msg})
-            else:
-                typer.echo(msg)
-            return data
+            raise FileNotFoundError(msg)
 
-        if formatter:
+        if self.is_structured(data):
             logs_data = {}
             for log_file in log_files:
                 content = log_file.read_text()
@@ -628,28 +624,33 @@ class CleanOrphanedPagesStep(PipelineStep):
                 orphaned.append((page_dir.name, source_path, page_dir))
 
         if not orphaned:
-            if not confirm:
+            if self.is_structured(data):
+                data["formatter"].emit_results({"removed": []})
+            elif not confirm:
                 typer.echo("No orphaned pages found.")
             return data
 
-        typer.echo(f"Found {len(orphaned)} orphaned page(s):")
+        self.notice(data, f"Found {len(orphaned)} orphaned page(s):")
         for name, source_path, _ in orphaned:
-            typer.echo(f"  {name}  (source: {source_path})")
-        typer.echo("")
+            self.notice(data, f"  {name}  (source: {source_path})")
+        self.notice(data, "")
 
         if not confirm and not typer.confirm("Remove all orphaned pages?"):
             raise typer.Abort
 
-        removed = 0
+        removed = []
         for name, _, page_dir in orphaned:
             with suppress(Exception):
                 deregister_page_from_argo(name, argo_port)
             with suppress(Exception):
                 shutil.rmtree(page_dir)
-            typer.echo(f"  Removed {name}")
-            removed += 1
+            self.notice(data, f"  Removed {name}")
+            removed.append(name)
 
-        typer.echo(f"\nCleaned {removed} orphaned page(s).")
+        if self.is_structured(data):
+            data["formatter"].emit_results({"removed": removed})
+        else:
+            typer.echo(f"\nCleaned {len(removed)} orphaned page(s).")
         return data
 
 
@@ -666,14 +667,12 @@ class PrintColoredTableStep(PipelineStep):
 
 class PrintPageUrlStep(PipelineStep):
     def execute(self, data):
-        formatter = data.get("formatter")
         workspace_key = data.get("workspace_key", "")
         argo_target_port = data.get("argo_target_port", ARGO_EXTERNAL_TARGET_PORT)
         if workspace_key:
             url = f"http://localhost:{argo_target_port}/{workspace_key}/"
-            if formatter:
-                formatter.emit_results({"url": url})
-            else:
+            data["url"] = url
+            if not self.is_structured(data):
                 typer.echo(f"\n🌐 Page URL: {url}\n")
         return data
 
