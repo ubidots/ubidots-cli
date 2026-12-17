@@ -8,7 +8,7 @@ Read this before making changes to understand how the pieces fit together.
 ## Overview
 
 The Ubidots CLI is a Python command-line application built on [Typer](https://typer.tiangolo.com/)
-(which wraps [Click](https://click.palletsprojects.com/)). It communicates with the Ubidots REST API via
+(which bundles its own copy of Click, so do not import `click`). It communicates with the Ubidots REST API via
 [httpx](https://www.python-httpx.org/), validates data with [Pydantic v2](https://docs.pydantic.dev/),
 and formats terminal output using [Rich](https://github.com/Textualize/rich).
 
@@ -34,6 +34,7 @@ data dictionary through each step sequentially.
 
 ```python
 # cli/commons/pipelines.py
+
 
 @dataclass
 class Pipeline:
@@ -70,8 +71,18 @@ Pipeline.run({"profile": "default", "page_key": "abc"})
 ### Error handling
 
 When any step raises an exception, `_handle_failure()` calls `exit_with_error_message()` from `cli/commons/utils.py`.
-This prints a Rich-formatted error panel and exits with code `1`. Steps should raise specific named exceptions
+This renders the error in the requested format and exits with code `1`. Steps should raise specific named exceptions
 (e.g., `PageAlreadyExistsInCurrentDirectoryError`) rather than generic ones so the error message is actionable.
+
+Errors raised outside a pipeline, such as usage errors or network failures, reach `RootGroup` in
+`cli/commons/root_group.py`, which renders them the same way. See the
+[output format decision](../architecture/decisions/2026-12-17-output-format-and-errors.md).
+
+### Printing from a step
+
+- Results: `formatter.emit_results()`.
+- Text for people only: check `self.is_structured(data)` first.
+- Progress and warnings: `self.notice()`, which uses stderr in the JSON formats.
 
 ### Verbose mode
 
@@ -115,8 +126,7 @@ functions, eliminating repetition across dozens of commands.
 @add_verbose_option()
 @add_pagination_options()
 @simple_lookup_key(entity_name=EntityNameEnum.DEVICE)
-def get_device(id, label, page, page_size, verbose):
-    ...
+def get_device(id, label, page, page_size, verbose): ...
 ```
 
 | Decorator | Options injected |
@@ -125,6 +135,7 @@ def get_device(id, label, page, page_size, verbose):
 | `@add_pagination_options()` | `--page INTEGER`, `--page-size INTEGER` |
 | `@add_sort_by_option()` | `--sort-by TEXT` |
 | `@add_filter_option()` | `--filter TEXT` |
+| `@add_json_option()` | `--json`, shortcut for `--format json` |
 | `@simple_lookup_key(entity)` | `--id TEXT`, `--label TEXT` with ID precedence |
 
 Each decorator uses `functools.wraps` and `typing.Annotated` to attach `typer.Option` metadata so Typer generates

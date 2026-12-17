@@ -26,7 +26,7 @@ Devices → Ubidots (data + events + APIs) → UbiFunctions (custom logic) → P
 
 ## Requirements
 
-- Python 3.9+
+- Python 3.12+
 - An Ubidots account with Industrial license or above
 
 > *Docker is only needed if you use `ubidots functions dev` or `ubidots pages dev` (the local development environments — an optional, advanced workflow). Cloud-only workflows do not need Docker.*
@@ -67,6 +67,38 @@ ubidots config --default prod
 ```
 
 Profiles are stored at `~/.ubidots_cli/profiles/<profile-name>.yaml`.
+
+---
+
+## Output formats
+
+Commands print a table by default. Ask for JSON with `--json`:
+
+```bash
+ubidots devices list                    # table
+ubidots devices list --json             # raw JSON, same as --format json
+ubidots devices list --format machine   # JSON envelope with status, data, error and meta
+```
+
+| Format | stdout | Errors |
+|---|---|---|
+| `table` (default) | Table or text | Text on stderr |
+| `json` | Only the data | `{"error": {...}}` on stderr |
+| `machine` | One envelope per command | Same envelope on stdout, with `status: "error"` |
+
+The format is resolved in this order: `--format` / `--json`, the `UBIDOTS_OUTPUT_FORMAT` environment
+variable, `output_format` in the profile, `table`.
+
+With `--json`, a failed command leaves stdout empty, so pipes to `jq` are safe:
+
+```json
+{"error": {"type": "HTTPStatusError", "message": "Not found.", "hint": null, "status_code": 404, "details": {"code": 404001, "message": "Not found."}}}
+```
+
+The exit code does not depend on the format: `0` success, `1` the operation failed, `2` wrong usage.
+Some commands use other non-zero codes for specific failures.
+
+In scripts, set the format explicitly instead of relying on the default.
 
 ---
 
